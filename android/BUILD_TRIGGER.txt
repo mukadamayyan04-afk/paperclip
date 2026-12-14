@@ -1,0 +1,2 @@
+Android debug build trigger
+Triggered by a repository push to start the Android Debug APK workflow.
