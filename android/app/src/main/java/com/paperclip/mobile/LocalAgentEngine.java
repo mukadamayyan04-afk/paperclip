@@ -46,6 +46,37 @@ public final class LocalAgentEngine {
                     message = "Created " + singular(type) + ": " + name;
                 }
             }
+        } else if (command.startsWith("assign task:")) {
+            String body=raw.substring("assign task:".length()).trim();
+            String lowerBody=body.toLowerCase(Locale.ROOT);
+            int split=lowerBody.indexOf(" to agent:");
+            if(split<0) {
+                message="Use: assign task: Task name to agent: Agent name";
+            } else {
+                String taskName=body.substring(0,split).trim();
+                String agentName=body.substring(split+" to agent:".length()).trim();
+                LocalStore.Entry task=store.findByTitle("tasks",taskName);
+                LocalStore.Entry assigned=store.findByTitle("agents",agentName);
+                if(task==null || assigned==null) {
+                    message="Task or agent not found. Check the exact saved names first.";
+                } else {
+                    store.assignAgent(task.id,assigned.id);
+                    ok=true;
+                    message="Assigned task '"+task.title+"' to agent '"+assigned.title+"'. This records a local assignment; it does not launch a remote agent.";
+                }
+            }
+        } else if (command.startsWith("start task:") || command.startsWith("complete task:")) {
+            boolean completing=command.startsWith("complete task:");
+            String taskName=raw.substring(completing ? "complete task:".length() : "start task:".length()).trim();
+            LocalStore.Entry task=store.findByTitle("tasks",taskName);
+            if(task==null) {
+                message="Task not found. Check the exact saved task name.";
+            } else {
+                String next=completing ? "COMPLETED" : "IN_PROGRESS";
+                store.updateStatus(task.id,next);
+                ok=true;
+                message="Task '"+task.title+"' moved to "+next+".";
+            }
         } else if (command.startsWith("list ")) {
             String type = pluralType(command.substring(5).trim());
             if (type == null) {
