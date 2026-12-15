@@ -109,9 +109,25 @@ public class MainActivity extends Activity {
             card.addView(label(e.title,15,Color.WHITE,true));
             if(!e.detail.isEmpty()) { TextView detail=label(e.detail,12,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); card.addView(detail,p); }
             if ("tasks".equals(type.toLowerCase())) {
-                Button run = new Button(this); run.setText("Run instruction"); run.setAllCaps(false);
-                LinearLayout.LayoutParams runLp = new LinearLayout.LayoutParams(-1,-2); runLp.topMargin=dp(8); card.addView(run,runLp);
-                run.setOnClickListener(v -> showAgentResult(agent.execute(e.title)));
+                TextView status=label("STATUS  •  "+e.status.replace("_"," "),11,CYAN,true);
+                LinearLayout.LayoutParams statusLp=new LinearLayout.LayoutParams(-1,-2); statusLp.topMargin=dp(8); card.addView(status,statusLp);
+                if (!"COMPLETED".equals(e.status)) {
+                    Button action=new Button(this);
+                    action.setText("IN_PROGRESS".equals(e.status) ? "Mark completed" : "Start task");
+                    action.setAllCaps(false);
+                    LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(-1,-2); actionLp.topMargin=dp(6); card.addView(action,actionLp);
+                    action.setOnClickListener(v->{
+                        boolean completing="IN_PROGRESS".equals(e.status);
+                        String next=completing ? "COMPLETED" : "IN_PROGRESS";
+                        store.updateStatus(e.id,next);
+                        store.logActivity("Task: "+e.title,next,completing ? "Task marked completed." : "Task moved to in progress.");
+                        render();
+                    });
+                } else {
+                    Button reopen=new Button(this); reopen.setText("Reopen task"); reopen.setAllCaps(false);
+                    LinearLayout.LayoutParams reopenLp=new LinearLayout.LayoutParams(-1,-2); reopenLp.topMargin=dp(6); card.addView(reopen,reopenLp);
+                    reopen.setOnClickListener(v->{store.updateStatus(e.id,"OPEN");store.logActivity("Task: "+e.title,"OPEN","Task reopened.");render();});
+                }
             }
             TextView remove=label("Delete",11,Color.rgb(255,125,125),true); remove.setGravity(Gravity.RIGHT);
             LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(8); card.addView(remove,rp);
