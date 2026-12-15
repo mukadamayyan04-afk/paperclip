@@ -11,6 +11,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
+import android.widget.PopupMenu;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -51,7 +52,13 @@ public class MainActivity extends Activity {
     private void render() {
         root = column(); root.setBackgroundColor(BG);
         LinearLayout header = column(); header.setPadding(dp(22),dp(24),dp(22),dp(18));
-        TextView brand = label("P A P E R C L I P", 17, CYAN, true); header.addView(brand);
+        LinearLayout headerTop=new LinearLayout(this); headerTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = label("P A P E R C L I P", 17, CYAN, true);
+        headerTop.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        Button menuButton=new Button(this); menuButton.setText("Menu"); menuButton.setAllCaps(false);
+        menuButton.setContentDescription("Open Companies and Activity menu");
+        headerTop.addView(menuButton); menuButton.setOnClickListener(v->showOverflowMenu(menuButton));
+        header.addView(headerTop);
         TextView heading = label("Local workspace", 25, Color.WHITE, true);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1,-2); hp.topMargin=dp(18); header.addView(heading,hp);
         TextView sub = label("On-device mode  •  Data stays on this phone", 12, MUTED, false);
@@ -68,14 +75,27 @@ public class MainActivity extends Activity {
         else showEntries(section);
 
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8),dp(8),dp(8),dp(10)); nav.setBackgroundColor(PANEL);
-        String[] tabs={"Overview","Companies","Projects","Agents","Tasks","Activity"};
+        String[] tabs={"Overview","Projects","Agents","Tasks"};
         for (String tab:tabs) {
             TextView b=label(tab,10,section.equals(tab)?CYAN:MUTED,true);
             b.setGravity(Gravity.CENTER); b.setPadding(dp(3),dp(12),dp(3),dp(12));
+            b.setContentDescription("Open "+tab);
             nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));
             b.setOnClickListener(v->{section=tab;render();});
         }
         root.addView(nav); setContentView(root);
+    }
+
+    private void showOverflowMenu(View anchor) {
+        PopupMenu menu=new PopupMenu(this,anchor);
+        menu.getMenu().add("Companies");
+        menu.getMenu().add("Activity");
+        menu.setOnMenuItemClickListener(item->{
+            section=item.getTitle().toString();
+            render();
+            return true;
+        });
+        menu.show();
     }
 
     private void showOverview() {
