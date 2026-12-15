@@ -6,6 +6,7 @@ The Android app is a native, on-device workspace edition. It does not ask for a 
 
 - SQLite-backed Companies, Projects, Agent profiles, and Tasks.
 - Create, edit, list, and delete local records.
+- Search and filter company, project, agent, and task lists by record name or description.
 - Link projects to companies and tasks to projects.
 - Assign and unassign saved agent profiles to tasks.
 - Task workflow: OPEN → IN_PROGRESS → COMPLETED, plus reopen.
