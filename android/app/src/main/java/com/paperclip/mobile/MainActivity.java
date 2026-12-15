@@ -201,6 +201,12 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(8); content.addView(card,cp);
             card.addView(label(e.title,14,Color.WHITE,true));
             if(!e.detail.isEmpty()) card.addView(label(e.detail,11,MUTED,false));
+            LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.RIGHT);
+            TextView edit=label("Edit",11,CYAN,true); edit.setPadding(dp(12),dp(8),dp(12),dp(8));
+            TextView remove=label("Delete",11,Color.rgb(255,125,125),true); remove.setPadding(dp(12),dp(8),dp(4),dp(8));
+            actions.addView(edit); actions.addView(remove); card.addView(actions);
+            edit.setOnClickListener(v->showEditDialog(e));
+            remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete this agent profile? Tasks assigned to it will become unassigned.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{store.delete(e.id);store.logActivity("Delete agent: "+e.title,"UPDATED","Agent profile deleted; linked tasks unassigned.");render();}).show());
         }
     }
 
@@ -299,9 +305,17 @@ public class MainActivity extends Activity {
         for(int i=0;i<items.size();i++) if(items.get(i).id==id) { picker.setSelection(i+1); return; }
     }
 
+    private String recordLabel(String type) {
+        if ("companies".equals(type)) return "Company";
+        if ("projects".equals(type)) return "Project";
+        if ("agents".equals(type)) return "Agent";
+        if ("tasks".equals(type)) return "Task";
+        return "Record";
+    }
+
     private void showAddDialog(String type) {
         LinearLayout form=column(); form.setPadding(dp(20),dp(8),dp(20),0);
-        EditText title=new EditText(this); title.setSingleLine(true); title.setHint(type.substring(0,type.length()-1)+" name"); form.addView(title);
+        EditText title=new EditText(this); title.setSingleLine(true); title.setHint(recordLabel(type)+" name"); form.addView(title);
         EditText detail=new EditText(this); detail.setHint("Description (optional)"); form.addView(detail);
         Spinner companyPicker=null, projectPicker=null, agentPicker=null;
         if ("projects".equals(type.toLowerCase())) companyPicker=addPicker(form,"No company link","companies");
@@ -310,7 +324,7 @@ public class MainActivity extends Activity {
             agentPicker=addPicker(form,"Unassigned","agents");
         }
         final Spinner companyChoice=companyPicker, projectChoice=projectPicker, agentChoice=agentPicker;
-        new AlertDialog.Builder(this).setTitle("Add "+type.substring(0,type.length()-1)).setView(form)
+        new AlertDialog.Builder(this).setTitle("Add "+recordLabel(type)).setView(form)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String value=title.getText().toString().trim();
                 if(!value.isEmpty()) {
