@@ -79,6 +79,17 @@ public final class LocalStore extends SQLiteOpenHelper {
         try { return c.moveToFirst() ? c.getString(0) : "Deleted record"; } finally { c.close(); }
     }
 
+    public Entry findByTitle(String type, String title) {
+        Cursor c=getReadableDatabase().query("entries",
+                new String[]{"id","type","title","detail","created_at","status","company_id","project_id","assigned_agent_id"},
+                "type=? AND lower(title)=lower(?)",new String[]{type,title},null,null,"id DESC","1");
+        try {
+            if(!c.moveToFirst()) return null;
+            return new Entry(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),
+                    nullableLong(c,6),nullableLong(c,7),nullableLong(c,8));
+        } finally { c.close(); }
+    }
+
     public int count(String type) {
         Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM entries WHERE type=?", new String[]{type});
         try { return c.moveToFirst() ? c.getInt(0) : 0; } finally { c.close(); }
