@@ -3,6 +3,8 @@ package com.paperclip.mobile;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -18,6 +20,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int BG = Color.rgb(6, 10, 20);
@@ -121,7 +124,20 @@ public class MainActivity extends Activity {
         Button add=new Button(this); add.setText("+ Add"); add.setAllCaps(false); add.setTextColor(BG); add.setBackground(shape(CYAN,12));
         top.addView(add); content.addView(top);
         add.setOnClickListener(v->showAddDialog(type));
+        EditText search=new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Search "+type.toLowerCase()+" by name or description");
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(MUTED);
+        search.setBackground(shape(PANEL,12));
+        search.setPadding(dp(14),dp(10),dp(14),dp(10));
+        LinearLayout.LayoutParams searchLp=new LinearLayout.LayoutParams(-1,-2);
+        searchLp.topMargin=dp(12); content.addView(search,searchLp);
+        TextView filterInfo=label("",11,MUTED,false);
+        LinearLayout.LayoutParams infoLp=new LinearLayout.LayoutParams(-1,-2);
+        infoLp.topMargin=dp(6); content.addView(filterInfo,infoLp);
         List<LocalStore.Entry> entries=store.list(type.toLowerCase());
+        filterInfo.setText(entries.size()+" records");
         if(entries.isEmpty()) {
             TextView empty=label("Nothing here yet. Tap + Add to create your first local record.",13,MUTED,false);
             LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2); ep.topMargin=dp(22); content.addView(empty,ep);
@@ -129,6 +145,7 @@ public class MainActivity extends Activity {
         for(LocalStore.Entry e:entries) {
             LinearLayout card=column(); card.setPadding(dp(15),dp(14),dp(15),dp(14)); card.setBackground(shape(PANEL,14));
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(10); content.addView(card,cp);
+            card.setTag((e.title+" "+e.detail).toLowerCase(Locale.ROOT));
             card.addView(label(e.title,15,Color.WHITE,true));
             if(!e.detail.isEmpty()) { TextView detail=label(e.detail,12,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); card.addView(detail,p); }
             if ("projects".equals(type.toLowerCase()) && e.companyId != null) {
@@ -175,6 +192,24 @@ public class MainActivity extends Activity {
             edit.setOnClickListener(v->showEditDialog(e));
             remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete this local record? Linked records will remain but their link to this item will be cleared.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{store.delete(e.id);render();}).show());
         }
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                String query=s.toString().trim().toLowerCase(Locale.ROOT);
+                int visible=0;
+                for(int i=0;i<content.getChildCount();i++) {
+                    View child=content.getChildAt(i);
+                    Object tag=child.getTag();
+                    if(tag instanceof String) {
+                        boolean match=query.isEmpty() || ((String)tag).contains(query);
+                        child.setVisibility(match ? View.VISIBLE : View.GONE);
+                        if(match) visible++;
+                    }
+                }
+                filterInfo.setText(query.isEmpty() ? entries.size()+" records" : visible+" of "+entries.size()+" matching records");
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
     }
 
     private void showAgents() {
