@@ -47,3 +47,9 @@ gradle --no-daemon -p android :app:assembleDebug
 APK output: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 GitHub Actions workflow: `.github/workflows/android-client.yml`. It builds and uploads the debug APK as the `paperclip-android-debug` artifact.
+
+## Server-connected Android mode
+
+The Android client also includes a server connection entry point. From Overview or the menu, choose **Connect Paperclip server** and enter the HTTPS base URL of an already-running Paperclip deployment. The app opens the original Paperclip web interface inside a WebView and persists the chosen URL locally. JavaScript and DOM storage are enabled for the web application; file/content URL access and mixed HTTP content are disabled.
+
+This is a client connection feature, not a server deployment. It does not install Node.js, PostgreSQL, agent runtimes, or Paperclip services on Android. A reachable Paperclip server and its authentication/configuration are still required for the full server-side feature set. The local SQLite workspace remains available independently.
