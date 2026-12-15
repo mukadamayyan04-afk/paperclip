@@ -18,6 +18,11 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebSettings;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -93,7 +98,9 @@ public class MainActivity extends Activity {
         PopupMenu menu=new PopupMenu(this,anchor);
         menu.getMenu().add("Companies");
         menu.getMenu().add("Activity");
+        menu.getMenu().add("Connect Paperclip server");
         menu.setOnMenuItemClickListener(item->{
+            if ("Connect Paperclip server".equals(item.getTitle().toString())) { showServerConnectDialog(); return true; }
             section=item.getTitle().toString();
             render();
             return true;
@@ -102,6 +109,13 @@ public class MainActivity extends Activity {
     }
 
     private void showOverview() {
+        LinearLayout connectCard=column(); connectCard.setPadding(dp(16),dp(15),dp(16),dp(15)); connectCard.setBackground(shape(PANEL,16));
+        LinearLayout.LayoutParams connectLp=new LinearLayout.LayoutParams(-1,-2); connectLp.bottomMargin=dp(14); content.addView(connectCard,connectLp);
+        connectCard.addView(label("Full Paperclip server",16,Color.WHITE,true));
+        connectCard.addView(label("Connect to your self-hosted Paperclip instance to use its original web interface and server APIs.",12,MUTED,false));
+        Button connect=new Button(this); connect.setText("Connect server"); connect.setAllCaps(false);
+        LinearLayout.LayoutParams connectBtnLp=new LinearLayout.LayoutParams(-1,-2); connectBtnLp.topMargin=dp(8); connectCard.addView(connect,connectBtnLp);
+        connect.setOnClickListener(v->showServerConnectDialog());
         TextView title=label("Your workspace",18,Color.WHITE,true); content.addView(title);
         TextView desc=label("Create and organize local workspace records. Cloud agents and remote integrations are not connected in this offline edition.",12,MUTED,false);
         LinearLayout.LayoutParams descLp=new LinearLayout.LayoutParams(-1,-2); descLp.topMargin=dp(7); content.addView(desc,descLp);
@@ -370,6 +384,49 @@ public class MainActivity extends Activity {
                 }
                 render();
             }).show();
+    }
+
+
+    private void showServerConnectDialog() {
+        SharedPreferences prefs=getSharedPreferences("paperclip_connection",MODE_PRIVATE);
+        EditText url=new EditText(this); url.setSingleLine(true); url.setInputType( android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI );
+        url.setHint("https://your-paperclip-host");
+        url.setText(prefs.getString("server_url",""));
+        new AlertDialog.Builder(this).setTitle("Connect Paperclip server").setMessage("Enter the HTTPS address of your running Paperclip instance. The server must already be deployed and reachable from this phone.")
+            .setView(url).setNegativeButton("Cancel",null).setNeutralButton("Forget", (d,w)->{prefs.edit().remove("server_url").apply();})
+            .setPositiveButton("Connect",(d,w)->{
+                String value=url.getText().toString().trim();
+                Uri parsed=Uri.parse(value);
+                if(!("https".equalsIgnoreCase(parsed.getScheme())) || parsed.getHost()==null) {
+                    new AlertDialog.Builder(this).setMessage("Use a valid HTTPS URL. Plain HTTP connections are not enabled.").setPositiveButton("OK",null).show();
+                    return;
+                }
+                prefs.edit().putString("server_url",value).apply();
+                openPaperclipServer(value);
+            }).show();
+    }
+
+    private void openPaperclipServer(String address) {
+        WebView web=new WebView(this);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.setWebViewClient(new WebViewClient());
+        web.loadUrl(address);
+        setContentView(web);
+    }
+
+    @Override public void onBackPressed() {
+        View current=findViewById(android.R.id.content);
+        if(current instanceof android.view.ViewGroup) {
+            android.view.View child=((android.view.ViewGroup)current).getChildAt(0);
+            if(child instanceof WebView && ((WebView)child).canGoBack()) { ((WebView)child).goBack(); return; }
+        }
+        if(store!=null) render(); else super.onBackPressed();
     }
 
     @Override protected void onDestroy() { if(store!=null) store.close(); super.onDestroy(); }
