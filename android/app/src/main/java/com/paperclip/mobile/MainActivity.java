@@ -21,12 +21,14 @@ public class MainActivity extends Activity {
     private static final int CYAN = Color.rgb(0, 229, 255);
     private static final int MUTED = Color.rgb(145, 163, 187);
     private LocalStore store;
+    private LocalAgentEngine agent;
     private LinearLayout root, content;
     private String section = "Overview";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = new LocalStore(this);
+        agent = new LocalAgentEngine(store);
         render();
     }
 
@@ -58,6 +60,8 @@ public class MainActivity extends Activity {
         scroll.addView(content); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         if ("Overview".equals(section)) showOverview();
+        else if ("Agents".equals(section)) showAgents();
+        else if ("Activity".equals(section)) showActivity();
         else showEntries(section);
 
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8),dp(8),dp(8),dp(10)); nav.setBackgroundColor(PANEL);
@@ -84,7 +88,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2); np.topMargin=dp(5); card.addView(count,np);
             card.setOnClickListener(v->{section=type;render();});
         }
-        TextView note=label("This is the first offline foundation, not yet the full Paperclip server port.",11,MUTED,false);
+        TextView note=label("Local mode: records and supported agent instructions run on this phone. Cloud AI, remote runners and server integrations are not connected.",11,MUTED,false);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2); np.topMargin=dp(18); content.addView(note,np);
     }
 
@@ -104,9 +108,70 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(10); content.addView(card,cp);
             card.addView(label(e.title,15,Color.WHITE,true));
             if(!e.detail.isEmpty()) { TextView detail=label(e.detail,12,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); card.addView(detail,p); }
+            if ("tasks".equals(type.toLowerCase())) {
+                Button run = new Button(this); run.setText("Run instruction"); run.setAllCaps(false);
+                LinearLayout.LayoutParams runLp = new LinearLayout.LayoutParams(-1,-2); runLp.topMargin=dp(8); card.addView(run,runLp);
+                run.setOnClickListener(v -> showAgentResult(agent.execute(e.title)));
+            }
             TextView remove=label("Delete",11,Color.rgb(255,125,125),true); remove.setGravity(Gravity.RIGHT);
             LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(8); card.addView(remove,rp);
             remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete this local record?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{store.delete(e.id);render();}).show());
+        }
+    }
+
+    private void showAgents() {
+        LinearLayout panel=column(); panel.setPadding(dp(16),dp(16),dp(16),dp(16)); panel.setBackground(shape(PANEL,16));
+        content.addView(panel);
+        panel.addView(label("Local Rules Agent",17,Color.WHITE,true));
+        TextView desc=label("Executes a small, explicit set of on-device workspace commands. No cloud model, shell access, or remote runner is used.",12,MUTED,false);
+        LinearLayout.LayoutParams dp1=new LinearLayout.LayoutParams(-1,-2); dp1.topMargin=dp(6); panel.addView(desc,dp1);
+        Button run=new Button(this); run.setText("Run instruction"); run.setAllCaps(false); run.setTextColor(BG); run.setBackground(shape(CYAN,12));
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(12); panel.addView(run,rp);
+        run.setOnClickListener(v->showAgentInput());
+        Button help=new Button(this); help.setText("Show supported commands"); help.setAllCaps(false); panel.addView(help);
+        help.setOnClickListener(v->showAgentResult(agent.execute("help")));
+        TextView saved=label("Saved agent profiles",15,Color.WHITE,true);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2); slp.topMargin=dp(20); content.addView(saved,slp);
+        addEntryList("agents");
+        Button add=new Button(this); add.setText("+ Add profile"); add.setAllCaps(false); content.addView(add);
+        add.setOnClickListener(v->showAddDialog("Agents"));
+    }
+
+    private void addEntryList(String type) {
+        for(LocalStore.Entry e:store.list(type)) {
+            LinearLayout card=column(); card.setPadding(dp(14),dp(12),dp(14),dp(12)); card.setBackground(shape(PANEL,12));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(8); content.addView(card,cp);
+            card.addView(label(e.title,14,Color.WHITE,true));
+            if(!e.detail.isEmpty()) card.addView(label(e.detail,11,MUTED,false));
+        }
+    }
+
+    private void showAgentInput() {
+        EditText input=new EditText(this); input.setHint("e.g. create project: My Project"); input.setMinLines(2);
+        new AlertDialog.Builder(this).setTitle("Local agent instruction").setView(input)
+            .setNegativeButton("Cancel",null).setPositiveButton("Run",(d,w)->showAgentResult(agent.execute(input.getText().toString()))).show();
+    }
+
+    private void showAgentResult(LocalAgentEngine.Result result) {
+        new AlertDialog.Builder(this).setTitle(result.success ? "Completed" : "Not completed")
+            .setMessage(result.message).setPositiveButton("OK",(d,w)->render()).show();
+    }
+
+    private void showActivity() {
+        content.addView(label("Recent local runs",19,Color.WHITE,true));
+        List<LocalStore.ActivityEntry> items=store.listActivity();
+        if(items.isEmpty()) {
+            TextView empty=label("No agent activity yet. Open Agents and run a supported instruction.",13,MUTED,false);
+            LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2); ep.topMargin=dp(18); content.addView(empty,ep);
+        }
+        for(LocalStore.ActivityEntry item:items) {
+            LinearLayout card=column(); card.setPadding(dp(14),dp(12),dp(14),dp(12)); card.setBackground(shape(PANEL,12));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(9); content.addView(card,cp);
+            card.addView(label(item.status+"  •  "+item.createdAt,10,CYAN,true));
+            TextView instruction=label(item.instruction,14,Color.WHITE,true);
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2); ip.topMargin=dp(5); card.addView(instruction,ip);
+            TextView output=label(item.result,12,MUTED,false);
+            LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,-2); op.topMargin=dp(5); card.addView(output,op);
         }
     }
 
