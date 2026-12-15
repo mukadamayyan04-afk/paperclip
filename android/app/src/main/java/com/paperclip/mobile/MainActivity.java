@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
     private void showOverview() {
         TextView title=label("Your workspace",18,Color.WHITE,true); content.addView(title);
         TextView desc=label("Create and organize local workspace records. Cloud agents and remote integrations are not connected in this offline edition.",12,MUTED,false);
-        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2); dp.topMargin=dp(7); content.addView(desc,dp);
+        LinearLayout.LayoutParams descLp=new LinearLayout.LayoutParams(-1,-2); descLp.topMargin=dp(7); content.addView(desc,descLp);
         String[] types={"Companies","Projects","Agents","Tasks"};
         for(String type:types) {
             LinearLayout card=column(); card.setPadding(dp(16),dp(14),dp(16),dp(14)); card.setBackground(shape(PANEL,16));
