@@ -167,9 +167,13 @@ public class MainActivity extends Activity {
                     reopen.setOnClickListener(v->{store.updateStatus(e.id,"OPEN");store.logActivity("Task: "+e.title,"OPEN","Task reopened.");render();});
                 }
             }
-            TextView remove=label("Delete",11,Color.rgb(255,125,125),true); remove.setGravity(Gravity.RIGHT);
-            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(8); card.addView(remove,rp);
-            remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete this local record?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{store.delete(e.id);render();}).show());
+            LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.RIGHT);
+            TextView edit=label("Edit",11,CYAN,true); edit.setPadding(dp(12),dp(8),dp(12),dp(8));
+            TextView remove=label("Delete",11,Color.rgb(255,125,125),true); remove.setPadding(dp(12),dp(8),dp(4),dp(8));
+            actions.addView(edit); actions.addView(remove);
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(6); card.addView(actions,rp);
+            edit.setOnClickListener(v->showEditDialog(e));
+            remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete this local record? Linked records will remain but their link to this item will be cleared.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{store.delete(e.id);render();}).show());
         }
     }
 
@@ -258,6 +262,41 @@ public class MainActivity extends Activity {
                 store.logActivity("Assign agent: "+task.title,"UPDATED",agentId==null?"Task unassigned.":"Assigned to "+store.titleFor(agentId)+".");
                 render();
             }).show();
+    }
+
+    private void showEditDialog(LocalStore.Entry entry) {
+        LinearLayout form=column(); form.setPadding(dp(20),dp(8),dp(20),0);
+        EditText title=new EditText(this); title.setSingleLine(true); title.setText(entry.title); form.addView(title);
+        EditText detail=new EditText(this); detail.setText(entry.detail); detail.setHint("Description (optional)"); form.addView(detail);
+        Spinner company=null, project=null, assigned=null;
+        if ("projects".equals(entry.type)) company=addPicker(form,"No company link","companies");
+        if ("tasks".equals(entry.type)) {
+            project=addPicker(form,"No project link","projects");
+            assigned=addPicker(form,"Unassigned","agents");
+        }
+        if(company!=null && entry.companyId!=null) setPickerSelection(company,"companies",entry.companyId);
+        if(project!=null && entry.projectId!=null) setPickerSelection(project,"projects",entry.projectId);
+        if(assigned!=null && entry.assignedAgentId!=null) setPickerSelection(assigned,"agents",entry.assignedAgentId);
+        final Spinner companyChoice=company, projectChoice=project, agentChoice=assigned;
+        new AlertDialog.Builder(this).setTitle("Edit "+entry.title).setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                String value=title.getText().toString().trim();
+                if(value.isEmpty()) {
+                    new AlertDialog.Builder(this).setMessage("Name cannot be empty.").setPositiveButton("OK",null).show();
+                    return;
+                }
+                Long companyId=companyChoice==null?null:selectedId(companyChoice,"companies");
+                Long projectId=projectChoice==null?null:selectedId(projectChoice,"projects");
+                Long agentId=agentChoice==null?null:selectedId(agentChoice,"agents");
+                store.updateEntry(entry.id,value,detail.getText().toString().trim(),companyId,projectId,agentId);
+                store.logActivity("Edit record: "+value,"UPDATED","Local record details and links updated.");
+                render();
+            }).show();
+    }
+
+    private void setPickerSelection(Spinner picker, String type, long id) {
+        List<LocalStore.Entry> items=store.list(type);
+        for(int i=0;i<items.size();i++) if(items.get(i).id==id) { picker.setSelection(i+1); return; }
     }
 
     private void showAddDialog(String type) {
