@@ -95,9 +95,19 @@ public final class LocalStore extends SQLiteOpenHelper {
         try { return c.moveToFirst() ? c.getInt(0) : 0; } finally { c.close(); }
     }
 
+    public void updateEntry(long id, String title, String detail, Long companyId, Long projectId, Long assignedAgentId) {
+        ContentValues values = new ContentValues();
+        values.put("title", title);
+        values.put("detail", detail == null ? "" : detail);
+        if (companyId == null) values.putNull("company_id"); else values.put("company_id", companyId);
+        if (projectId == null) values.putNull("project_id"); else values.put("project_id", projectId);
+        if (assignedAgentId == null) values.putNull("assigned_agent_id"); else values.put("assigned_agent_id", assignedAgentId);
+        getWritableDatabase().update("entries", values, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public void updateStatus(long id, String status) {
         ContentValues values = new ContentValues(); values.put("status", status);
-        getWritableDatabase().update("entries", values, "id=?", new String[]{String.valueOf(id)});
+        getWritableDatabase().update("entries", values, "id=? AND type='tasks'", new String[]{String.valueOf(id)});
     }
 
     public void assignAgent(long taskId, Long agentId) {
@@ -106,7 +116,24 @@ public final class LocalStore extends SQLiteOpenHelper {
         getWritableDatabase().update("entries", values, "id=? AND type='tasks'", new String[]{String.valueOf(taskId)});
     }
 
-    public void delete(long id) { getWritableDatabase().delete("entries", "id=?", new String[]{String.valueOf(id)}); }
+    public void delete(long id) {
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            Cursor c=db.query("entries",new String[]{"type"},"id=?",new String[]{String.valueOf(id)},null,null,null);
+            String type=null;
+            try { if(c.moveToFirst()) type=c.getString(0); } finally { c.close(); }
+            if ("companies".equals(type)) {
+                db.execSQL("UPDATE entries SET company_id=NULL WHERE company_id=?",new Object[]{id});
+            } else if ("projects".equals(type)) {
+                db.execSQL("UPDATE entries SET project_id=NULL WHERE project_id=?",new Object[]{id});
+            } else if ("agents".equals(type)) {
+                db.execSQL("UPDATE entries SET assigned_agent_id=NULL WHERE assigned_agent_id=?",new Object[]{id});
+            }
+            db.delete("entries","id=?",new String[]{String.valueOf(id)});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
 
     public static final class ActivityEntry {
         public final long id;
