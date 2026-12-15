@@ -617,3 +617,32 @@ MIT &copy; 2026 [Paperclip Labs, Inc](https://paperclip.ing)
 <p align="center">
   <sub>Open source under MIT. Built for people who want to get work done, not babysit agents.</sub>
 </p>
+
+
+## Android offline workspace edition
+
+The `android/` directory contains a native Android local-workspace edition. It builds without a Paperclip server URL and stores its workspace records in an on-device SQLite database.
+
+Included local capabilities:
+- Company, project, agent-profile, and task records.
+- Projects can be linked to a company.
+- Tasks can be linked to a project and assigned to a saved agent profile.
+- Task lifecycle: OPEN, IN_PROGRESS, COMPLETED, with reopen support.
+- A deterministic Local Rules Agent can create/list/count records, assign a task to an agent, and update task status.
+- Recent local agent/task activity is stored on-device.
+
+Local agent commands include:
+```text
+help
+create company: Example Company
+create project: Example Project
+create task: Prepare launch plan
+create agent: Research Agent
+list companies
+count tasks
+assign task: Prepare launch plan to agent: Research Agent
+start task: Prepare launch plan
+complete task: Prepare launch plan
+```
+
+**Scope note:** This Android edition is an offline workspace MVP, not a full port of the Paperclip server and desktop React application. It does not include Node.js/PostgreSQL services, cloud AI inference, remote runners, heartbeats, external connectors, or server-side orchestration. Agent assignment is a local record and does not execute an agent. The original server and desktop source remain in the repository separately.
