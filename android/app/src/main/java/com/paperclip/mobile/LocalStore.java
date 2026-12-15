@@ -10,7 +10,7 @@ import java.util.List;
 
 public final class LocalStore extends SQLiteOpenHelper {
     private static final String DB_NAME = "paperclip_local.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final class Entry {
         public final long id;
@@ -24,10 +24,11 @@ public final class LocalStore extends SQLiteOpenHelper {
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+        db.execSQL("CREATE TABLE activity (id INTEGER PRIMARY KEY AUTOINCREMENT, instruction TEXT NOT NULL, status TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Forward-only migrations are added here; user data is never dropped.
+        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, instruction TEXT NOT NULL, status TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     }
 
     public long add(String type, String title, String detail) {
@@ -54,4 +55,29 @@ public final class LocalStore extends SQLiteOpenHelper {
     }
 
     public void delete(long id) { getWritableDatabase().delete("entries", "id=?", new String[]{String.valueOf(id)}); }
+
+    public static final class ActivityEntry {
+        public final long id;
+        public final String instruction, status, result, createdAt;
+        ActivityEntry(long id, String instruction, String status, String result, String createdAt) {
+            this.id=id; this.instruction=instruction; this.status=status; this.result=result; this.createdAt=createdAt;
+        }
+    }
+
+    public long logActivity(String instruction, String status, String result) {
+        ContentValues values = new ContentValues();
+        values.put("instruction", instruction); values.put("status", status); values.put("result", result);
+        return getWritableDatabase().insertOrThrow("activity", null, values);
+    }
+
+    public List<ActivityEntry> listActivity() {
+        List<ActivityEntry> result = new ArrayList<>();
+        Cursor c = getReadableDatabase().query("activity",
+                new String[]{"id","instruction","status","result","created_at"},
+                null, null, null, null, "id DESC", "100");
+        try {
+            while (c.moveToNext()) result.add(new ActivityEntry(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4)));
+        } finally { c.close(); }
+        return result;
+    }
 }
