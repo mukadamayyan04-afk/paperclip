@@ -27,8 +27,8 @@ public final class LocalAgentEngine {
                     + "create task: <name>\ncreate agent: <name>\n"
                     + "list companies|projects|tasks|agents\n"
                     + "count companies|projects|tasks|agents\n"
-                    + "assign task: <task name> to agent: <agent name>\\n"
-                    + "start task: <task name>\\ncomplete task: <task name>\\n"
+                    + "assign task: <task name> to agent: <agent name>\n"
+                    + "start task: <task name>\ncomplete task: <task name>\n"
                     + "This local rules agent does not call cloud AI or execute shell commands.";
         } else if (command.startsWith("create ")) {
             int colon = raw.indexOf(':');
@@ -76,6 +76,7 @@ public final class LocalAgentEngine {
             } else {
                 String next=completing ? "COMPLETED" : "IN_PROGRESS";
                 store.updateStatus(task.id,next);
+                store.logActivity("Task: "+task.title,next,completing ? "Task completed by Local Rules Agent." : "Task started by Local Rules Agent.");
                 ok=true;
                 message="Task '"+task.title+"' moved to "+next+".";
             }
