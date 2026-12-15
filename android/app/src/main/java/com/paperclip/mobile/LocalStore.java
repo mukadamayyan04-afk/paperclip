@@ -10,25 +10,26 @@ import java.util.List;
 
 public final class LocalStore extends SQLiteOpenHelper {
     private static final String DB_NAME = "paperclip_local.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     public static final class Entry {
         public final long id;
-        public final String type, title, detail, createdAt;
-        Entry(long id, String type, String title, String detail, String createdAt) {
-            this.id=id; this.type=type; this.title=title; this.detail=detail; this.createdAt=createdAt;
+        public final String type, title, detail, createdAt, status;
+        Entry(long id, String type, String title, String detail, String createdAt, String status) {
+            this.id=id; this.type=type; this.title=title; this.detail=detail; this.createdAt=createdAt; this.status=status;
         }
     }
 
     public LocalStore(Context context) { super(context, DB_NAME, null, DB_VERSION); }
 
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+        db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'OPEN', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         db.execSQL("CREATE TABLE activity (id INTEGER PRIMARY KEY AUTOINCREMENT, instruction TEXT NOT NULL, status TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, instruction TEXT NOT NULL, status TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+        if (oldVersion < 3) db.execSQL("ALTER TABLE entries ADD COLUMN status TEXT NOT NULL DEFAULT 'OPEN'");
     }
 
     public long add(String type, String title, String detail) {
@@ -40,11 +41,11 @@ public final class LocalStore extends SQLiteOpenHelper {
     public List<Entry> list(String type) {
         List<Entry> result = new ArrayList<>();
         Cursor c = getReadableDatabase().query("entries",
-                new String[]{"id","type","title","detail","created_at"},
+                new String[]{"id","type","title","detail","created_at","status"},
                 type == null ? null : "type=?", type == null ? null : new String[]{type},
                 null, null, "id DESC");
         try {
-            while (c.moveToNext()) result.add(new Entry(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4)));
+            while (c.moveToNext()) result.add(new Entry(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5)));
         } finally { c.close(); }
         return result;
     }
@@ -52,6 +53,12 @@ public final class LocalStore extends SQLiteOpenHelper {
     public int count(String type) {
         Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM entries WHERE type=?", new String[]{type});
         try { return c.moveToFirst() ? c.getInt(0) : 0; } finally { c.close(); }
+    }
+
+    public void updateStatus(long id, String status) {
+        ContentValues values = new ContentValues();
+        values.put("status", status);
+        getWritableDatabase().update("entries", values, "id=?", new String[]{String.valueOf(id)});
     }
 
     public void delete(long id) { getWritableDatabase().delete("entries", "id=?", new String[]{String.valueOf(id)}); }
