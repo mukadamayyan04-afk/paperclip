@@ -1,6 +1,17 @@
-# Paperclip Android Client
+# Paperclip Android — Offline Foundation
 
-This is a lightweight Android WebView client for a separately hosted Paperclip instance.
+The Android app is being converted from the previous server-dependent WebView wrapper into an on-device application.
+
+## Current implementation
+
+- Native Android workspace screen; no GitHub repository or server URL prompt.
+- Local SQLite database stored in the app's private data directory.
+- Create, list, and delete local records for Companies, Projects, Agents, and Tasks.
+- Activity tab is reserved for the next implementation stage.
+
+## Important scope boundary
+
+This is an offline foundation/MVP shell, **not a complete port of the Paperclip backend**. The original Paperclip server is a Node.js 24.11+ application with PostgreSQL, migrations, runner services, and provider integrations. Those server-dependent capabilities are not available in this Android build yet. The app must not present local records as real remote agent execution.
 
 ## Build
 
@@ -12,8 +23,10 @@ gradle --no-daemon -p android :app:assembleDebug
 
 APK output: `android/app/build/outputs/apk/debug/app-debug.apk`
 
-## Connect
+## Next porting work
 
-Install the APK, enter the reachable Paperclip server URL, and tap **Connect to Paperclip**. The server must already be running. The APK does not bundle the Node.js server or database.
-
-Use HTTPS for remote deployments. Cleartext HTTP is enabled to support private LAN development servers; do not expose an unauthenticated server to the public internet.
+1. Add automated Android build and UI smoke checks.
+2. Define Android-compatible local domain models and migrations.
+3. Port core Paperclip workflows incrementally, with tests for each workflow.
+4. Evaluate which agent/provider adapters can safely run on-device versus which require a remote service.
+5. Preserve clear offline capability indicators and never silently fake unavailable server features.
