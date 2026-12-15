@@ -9,11 +9,14 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final int BG = Color.rgb(6, 10, 20);
@@ -108,6 +111,21 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(10); content.addView(card,cp);
             card.addView(label(e.title,15,Color.WHITE,true));
             if(!e.detail.isEmpty()) { TextView detail=label(e.detail,12,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); card.addView(detail,p); }
+            if ("projects".equals(type.toLowerCase()) && e.companyId != null) {
+                TextView relation=label("COMPANY  •  "+store.titleFor(e.companyId),11,CYAN,false);
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(6); card.addView(relation,p);
+            }
+            if ("tasks".equals(type.toLowerCase())) {
+                if (e.projectId != null) {
+                    TextView relation=label("PROJECT  •  "+store.titleFor(e.projectId),11,CYAN,false);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(6); card.addView(relation,p);
+                }
+                TextView assignee=label("ASSIGNED  •  "+(e.assignedAgentId == null ? "Unassigned" : store.titleFor(e.assignedAgentId)),11,MUTED,false);
+                LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2); ap.topMargin=dp(5); card.addView(assignee,ap);
+                Button assign=new Button(this); assign.setText("Assign agent"); assign.setAllCaps(false);
+                LinearLayout.LayoutParams assignLp=new LinearLayout.LayoutParams(-1,-2); assignLp.topMargin=dp(5); card.addView(assign,assignLp);
+                assign.setOnClickListener(v->showAssignAgentDialog(e));
+            }
             if ("tasks".equals(type.toLowerCase())) {
                 TextView status=label("STATUS  •  "+e.status.replace("_"," "),11,CYAN,true);
                 LinearLayout.LayoutParams statusLp=new LinearLayout.LayoutParams(-1,-2); statusLp.topMargin=dp(8); card.addView(status,statusLp);
@@ -191,14 +209,57 @@ public class MainActivity extends Activity {
         }
     }
 
+    private Spinner addPicker(LinearLayout form, String hint, String recordType) {
+        List<LocalStore.Entry> items=store.list(recordType);
+        ArrayList<String> labels=new ArrayList<>();
+        labels.add(hint);
+        for(LocalStore.Entry item:items) labels.add(item.title);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        Spinner picker=new Spinner(this); picker.setAdapter(adapter);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); form.addView(picker,p);
+        return picker;
+    }
+
+    private Long selectedId(Spinner picker, String recordType) {
+        int index=picker.getSelectedItemPosition();
+        if(index<=0) return null;
+        List<LocalStore.Entry> items=store.list(recordType);
+        return index-1<items.size() ? items.get(index-1).id : null;
+    }
+
+    private void showAssignAgentDialog(LocalStore.Entry task) {
+        LinearLayout form=column(); form.setPadding(dp(20),dp(8),dp(20),0);
+        Spinner agents=addPicker(form,"Unassigned", "agents");
+        new AlertDialog.Builder(this).setTitle("Assign agent to "+task.title).setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                Long agentId=selectedId(agents,"agents");
+                store.assignAgent(task.id,agentId);
+                store.logActivity("Assign agent: "+task.title,"UPDATED",agentId==null?"Task unassigned.":"Assigned to "+store.titleFor(agentId)+".");
+                render();
+            }).show();
+    }
+
     private void showAddDialog(String type) {
         LinearLayout form=column(); form.setPadding(dp(20),dp(8),dp(20),0);
         EditText title=new EditText(this); title.setSingleLine(true); title.setHint(type.substring(0,type.length()-1)+" name"); form.addView(title);
         EditText detail=new EditText(this); detail.setHint("Description (optional)"); form.addView(detail);
+        Spinner companyPicker=null, projectPicker=null, agentPicker=null;
+        if ("projects".equals(type.toLowerCase())) companyPicker=addPicker(form,"No company link","companies");
+        if ("tasks".equals(type.toLowerCase())) {
+            projectPicker=addPicker(form,"No project link","projects");
+            agentPicker=addPicker(form,"Unassigned","agents");
+        }
+        final Spinner companyChoice=companyPicker, projectChoice=projectPicker, agentChoice=agentPicker;
         new AlertDialog.Builder(this).setTitle("Add "+type.substring(0,type.length()-1)).setView(form)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String value=title.getText().toString().trim();
-                if(!value.isEmpty()) store.add(type.toLowerCase(),value,detail.getText().toString().trim());
+                if(!value.isEmpty()) {
+                    Long companyId=companyChoice==null?null:selectedId(companyChoice,"companies");
+                    Long projectId=projectChoice==null?null:selectedId(projectChoice,"projects");
+                    Long agentId=agentChoice==null?null:selectedId(agentChoice,"agents");
+                    store.add(type.toLowerCase(),value,detail.getText().toString().trim(),companyId,projectId,agentId);
+                }
                 render();
             }).show();
     }
