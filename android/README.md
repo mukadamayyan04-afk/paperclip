@@ -1,20 +1,39 @@
-# Paperclip Android — Offline Foundation
+# Paperclip Android — Offline Workspace MVP
 
-The Android app is being converted from the previous server-dependent WebView wrapper into an on-device application.
+The Android app is a native, on-device workspace edition. It does not ask for a Paperclip server URL and does not require a separately running server.
 
-## Current implementation
+## Implemented local capabilities
 
-- Native Android workspace screen; no GitHub repository or server URL prompt.
-- Local SQLite database stored in the app's private data directory.
-- Create, list, and delete local records for Companies, Projects, Agents, and Tasks.
-- Task workflow states persist in SQLite: OPEN → IN_PROGRESS → COMPLETED, with a reopen action and local activity entries.
-- Deterministic on-device Local Rules Agent supports `create`, `list`, `count`, and `help` instructions for those workspace records.
-- Local agent activity history is persisted in SQLite with a forward-only database migration.
-- Task records can be run as explicit Local Rules Agent instructions; unsupported commands are reported instead of being faked.
+- SQLite-backed Companies, Projects, Agent profiles, and Tasks.
+- Create, edit, list, and delete local records.
+- Link projects to companies and tasks to projects.
+- Assign and unassign saved agent profiles to tasks.
+- Task workflow: OPEN → IN_PROGRESS → COMPLETED, plus reopen.
+- Local Rules Agent commands: create, list, count, assign task, start task, complete task, and help.
+- Recent activity history for local agent commands and task/assignment changes.
+- Deleting a company, project, or agent clears its dependent links rather than leaving dangling references.
+- No Internet permission or cleartext network traffic is enabled in the Android manifest.
 
-## Important scope boundary
+## Local Rules Agent examples
 
-This is an offline foundation/MVP shell, **not a complete port of the Paperclip backend**. The original Paperclip server is a Node.js 24.11+ application with PostgreSQL, migrations, runner services, and provider integrations. Those server-dependent capabilities are not available in this Android build yet. The app must not present local records as real remote agent execution.
+```text
+help
+create company: Example Company
+create project: Example Project
+create task: Prepare launch plan
+create agent: Research Agent
+list tasks
+count agents
+assign task: Prepare launch plan to agent: Research Agent
+start task: Prepare launch plan
+complete task: Prepare launch plan
+```
+
+The agent is deterministic and runs only the supported local commands. Assigning a task to an agent profile is a local assignment record; it does not start an AI agent or a remote process.
+
+## Scope boundary
+
+This is an offline Android workspace MVP, not a complete port of Paperclip's desktop React application or Node.js/PostgreSQL backend. Server-side orchestration, cloud AI providers, agent heartbeats, external connectors, budgets, approval services, remote runners, and other backend-dependent functions are not included. The original desktop/server source remains in the repository.
 
 ## Build
 
@@ -24,12 +43,6 @@ Requires JDK 17, Android SDK 35, and Gradle 8.9.
 gradle --no-daemon -p android :app:assembleDebug
 ```
 
-APK output: `android/app/build/outputs/apk/debug/app-debug.apk`
+APK output: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-## Next porting work
-
-1. Add automated Android UI and database migration tests.
-2. Expand the local workflow engine with validated, user-approved actions and task filters.
-3. Evaluate which original Paperclip agent/provider adapters can safely run on-device versus which require a remote service.
-4. Port server-dependent workflows only where Android-compatible equivalents can be tested.
-5. Preserve clear offline capability indicators and never silently fake unavailable server features.
+GitHub Actions workflow: `.github/workflows/android-client.yml`. It builds and uploads the debug APK as the `paperclip-android-debug` artifact.
